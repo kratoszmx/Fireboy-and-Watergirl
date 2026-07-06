@@ -30,6 +30,10 @@ input {
   font: inherit;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .shell {
   width: 100vw;
   height: 100vh;
@@ -85,6 +89,50 @@ input {
   border-right: 1px solid rgba(225, 246, 215, 0.16);
   background: rgba(10, 18, 13, 0.84);
   overflow: auto;
+}
+
+.online-panel {
+  margin-bottom: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.online-panel summary {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  color: rgba(237, 247, 232, 0.82);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 900;
+  list-style: none;
+}
+
+.online-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.online-panel summary::after {
+  content: "+";
+  margin-left: auto;
+  color: #f3f2c8;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.online-panel[open] {
+  padding: 0 10px 11px;
+}
+
+.online-panel[open] summary {
+  padding-right: 2px;
+  padding-left: 2px;
+}
+
+.online-panel[open] summary::after {
+  content: "-";
 }
 
 .mode-grid {

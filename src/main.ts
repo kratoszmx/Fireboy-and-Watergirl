@@ -99,19 +99,22 @@ app.innerHTML = `
     </header>
     <main class="layout">
       <aside class="side-panel" aria-label="Game setup">
-        <div class="mode-grid">
-          <button id="local-mode" class="primary-button" type="button">Local</button>
-          <button id="create-room" class="primary-button accent" type="button">Host Online</button>
-        </div>
-        <form id="join-form" class="join-row">
-          <input id="room-input" class="room-input" maxlength="6" autocomplete="off" placeholder="Room code" />
-          <button class="primary-button" type="submit">Join</button>
-        </form>
-        <div id="room-panel" class="room-panel" hidden>
-          <div class="room-label">Room</div>
-          <button id="room-code-copy" class="room-code" type="button"></button>
-          <input id="room-link" class="room-link" readonly />
-        </div>
+        <details id="online-details" class="online-panel">
+          <summary>Online co-op</summary>
+          <div class="mode-grid">
+            <button id="local-mode" class="primary-button" type="button">Local</button>
+            <button id="create-room" class="primary-button accent" type="button">Host Online</button>
+          </div>
+          <form id="join-form" class="join-row">
+            <input id="room-input" class="room-input" maxlength="6" autocomplete="off" placeholder="Room code" />
+            <button class="primary-button" type="submit">Join</button>
+          </form>
+          <div id="room-panel" class="room-panel" hidden>
+            <div class="room-label">Room</div>
+            <button id="room-code-copy" class="room-code" type="button"></button>
+            <input id="room-link" class="room-link" readonly />
+          </div>
+        </details>
         <div class="panel-title">Temples</div>
         <div class="temple-list">
           ${TEMPLES.map(
@@ -146,6 +149,7 @@ const localButton = document.querySelector<HTMLButtonElement>("#local-mode")!;
 const createRoomButton = document.querySelector<HTMLButtonElement>("#create-room")!;
 const joinForm = document.querySelector<HTMLFormElement>("#join-form")!;
 const roomInput = document.querySelector<HTMLInputElement>("#room-input")!;
+const onlineDetails = document.querySelector<HTMLDetailsElement>("#online-details")!;
 const roomPanel = document.querySelector<HTMLDivElement>("#room-panel")!;
 const roomCodeButton = document.querySelector<HTMLButtonElement>("#room-code-copy")!;
 const roomLinkInput = document.querySelector<HTMLInputElement>("#room-link")!;
@@ -233,6 +237,7 @@ window.addEventListener("keyup", handleGuestWasd, true);
 async function switchToLocal() {
   closeOnline();
   mode = "local";
+  onlineDetails.open = false;
   setStatus("Local play ready");
   setHint("Local controls: Fireboy uses arrow keys, Watergirl uses W A D.");
   updateRoomPanel();
@@ -240,6 +245,7 @@ async function switchToLocal() {
 }
 
 async function createOnlineRoom() {
+  onlineDetails.open = true;
   await ensureSocket();
   mode = "host";
   setStatus("Creating online room...");
@@ -254,6 +260,7 @@ async function joinOnlineRoom(rawRoomId: string) {
   }
   await ensureSocket();
   mode = "guest";
+  onlineDetails.open = true;
   roomId = code;
   updateRoomPanel();
   showGuestWaiting();
@@ -704,6 +711,7 @@ function updateRoomPanel() {
     return;
   }
   roomPanel.hidden = false;
+  onlineDetails.open = true;
   roomCodeButton.textContent = roomId;
   roomInput.value = roomId;
   const link = new URL(window.location.href);

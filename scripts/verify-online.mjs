@@ -58,6 +58,8 @@ try {
   await host.waitForFunction(() => window.__WFWT_DEBUG__?.hasInputInjection?.() === true, null, {
     timeout: 15_000,
   });
+  await host.click("#online-details summary");
+  await host.waitForSelector("#create-room", { state: "visible", timeout: 5_000 });
   await host.click("#create-room");
   await host.waitForFunction(
     () => window.__WFWT_DEBUG__?.getMode?.() === "host" && !!window.__WFWT_DEBUG__?.getRoomId?.(),
