@@ -2,8 +2,8 @@
   color-scheme: dark;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #10140f;
-  color: #edf7e8;
+  background: #0d1511;
+  color: #eef7e9;
 }
 
 * {
@@ -22,10 +22,11 @@ body,
 body {
   min-height: 100vh;
   overflow: hidden;
-  background: #10140f;
+  background: #0d1511;
 }
 
-button {
+button,
+input {
   font: inherit;
 }
 
@@ -35,9 +36,9 @@ button {
   display: flex;
   flex-direction: column;
   background:
-    linear-gradient(180deg, rgba(7, 18, 13, 0.65), rgba(7, 18, 13, 0.25)),
-    radial-gradient(circle at 20% 12%, rgba(95, 148, 69, 0.24), transparent 30%),
-    #121a14;
+    linear-gradient(180deg, rgba(9, 22, 15, 0.82), rgba(9, 22, 15, 0.42)),
+    radial-gradient(circle at 18% 12%, rgba(94, 150, 72, 0.22), transparent 30%),
+    #111a14;
 }
 
 .topbar {
@@ -48,7 +49,7 @@ button {
   gap: 16px;
   padding: 0 22px;
   border-bottom: 1px solid rgba(225, 246, 215, 0.16);
-  background: rgba(9, 15, 12, 0.72);
+  background: rgba(8, 14, 11, 0.78);
 }
 
 .brand {
@@ -61,13 +62,13 @@ button {
 .subline {
   margin-top: 4px;
   font-size: 13px;
-  color: rgba(237, 247, 232, 0.64);
+  color: rgba(237, 247, 232, 0.7);
 }
 
 .controls-copy {
   font-size: 15px;
-  font-weight: 800;
-  color: #f6f7d8;
+  font-weight: 850;
+  color: #f3f2c8;
   white-space: nowrap;
 }
 
@@ -75,19 +76,105 @@ button {
   min-height: 0;
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
 }
 
-.temple-panel {
+.side-panel {
   min-height: 0;
   padding: 18px;
   border-right: 1px solid rgba(225, 246, 215, 0.16);
-  background: rgba(10, 18, 13, 0.82);
+  background: rgba(10, 18, 13, 0.84);
   overflow: auto;
 }
 
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.primary-button,
+.tool-button {
+  min-height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 7px;
+  color: #edf7e8;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.primary-button:hover,
+.tool-button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.primary-button.accent {
+  border-color: rgba(241, 190, 76, 0.58);
+  background: rgba(206, 128, 43, 0.36);
+}
+
+.join-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.room-input,
+.room-link {
+  min-width: 0;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 7px;
+  padding: 0 11px;
+  color: #edf7e8;
+  background: rgba(0, 0, 0, 0.26);
+  outline: none;
+}
+
+.room-input:focus,
+.room-link:focus {
+  border-color: rgba(104, 184, 208, 0.78);
+}
+
+.room-panel {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 14px;
+  padding: 11px;
+  border: 1px solid rgba(104, 184, 208, 0.36);
+  border-radius: 8px;
+  background: rgba(26, 73, 86, 0.22);
+}
+
+.room-label {
+  font-size: 12px;
+  font-weight: 900;
+  color: rgba(237, 247, 232, 0.68);
+  text-transform: uppercase;
+}
+
+.room-code {
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 7px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 22px;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.room-link {
+  width: 100%;
+  font-size: 12px;
+}
+
 .panel-title {
-  margin: 0 0 12px;
+  margin: 2px 0 12px;
   font-size: 14px;
   font-weight: 900;
   color: rgba(237, 247, 232, 0.68);
@@ -128,13 +215,13 @@ button {
 .temple-levels {
   font-size: 13px;
   font-weight: 800;
-  color: #f6f7d8;
+  color: #f3f2c8;
 }
 
 .temple-detail {
   font-size: 13px;
   line-height: 1.3;
-  color: rgba(237, 247, 232, 0.7);
+  color: rgba(237, 247, 232, 0.72);
 }
 
 .player-shell {
@@ -157,16 +244,6 @@ button {
 .tool-button {
   min-width: 92px;
   height: 38px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 7px;
-  color: #edf7e8;
-  background: rgba(255, 255, 255, 0.1);
-  cursor: pointer;
-  font-weight: 900;
-}
-
-.tool-button:hover {
-  background: rgba(255, 255, 255, 0.18);
 }
 
 .current-title {
@@ -178,7 +255,8 @@ button {
   text-overflow: ellipsis;
 }
 
-.ruffle-stage {
+.game-stage {
+  position: relative;
   min-height: 0;
   flex: 1;
   display: flex;
@@ -191,30 +269,62 @@ button {
   outline: none;
 }
 
-.ruffle-stage.loading {
+.game-stage.loading {
   font-size: 18px;
   font-weight: 900;
   color: #dcefd7;
 }
 
-.ruffle-player {
+.game-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.guest-stage {
+  background: #030504;
+}
+
+.guest-wrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+
+.remote-video {
   width: 100%;
   height: 100%;
-  display: block;
+  object-fit: contain;
+  background: #000;
+}
+
+.guest-waiting {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  padding: 7px 12px;
+  border-radius: 7px;
+  color: #f2f8ef;
+  background: rgba(0, 0, 0, 0.72);
+  font-size: 13px;
+  font-weight: 850;
+  pointer-events: none;
 }
 
 .hintbar {
   min-height: 30px;
   padding: 6px 10px;
   border-radius: 6px;
-  color: rgba(237, 247, 232, 0.78);
+  color: rgba(237, 247, 232, 0.8);
   background: rgba(0, 0, 0, 0.28);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 750;
   text-align: center;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 820px) {
   body {
     overflow: auto;
   }
@@ -240,7 +350,7 @@ button {
     grid-template-columns: 1fr;
   }
 
-  .temple-panel {
+  .side-panel {
     border-right: 0;
     border-bottom: 1px solid rgba(225, 246, 215, 0.16);
   }
@@ -261,5 +371,17 @@ button {
 
   .tool-button {
     width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .mode-grid,
+  .join-row,
+  .temple-list {
+    grid-template-columns: 1fr;
+  }
+
+  .current-title {
+    font-size: 18px;
   }
 }

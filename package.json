@@ -9,10 +9,14 @@
     "dev:lan": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "verify:browser": "node scripts/verify-browser.mjs"
+    "serve:online": "node server/index.mjs",
+    "online": "npm run build && npm run serve:online",
+    "verify:browser": "node scripts/verify-browser.mjs",
+    "verify:online": "node scripts/verify-online.mjs"
   },
   "dependencies": {
-    "@ruffle-rs/ruffle": "^0.3.0"
+    "@ruffle-rs/ruffle": "^0.3.0",
+    "ws": "^8.21.0"
   },
   "devDependencies": {
     "playwright-core": "^1.61.1",

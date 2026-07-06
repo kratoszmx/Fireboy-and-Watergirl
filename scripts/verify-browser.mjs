@@ -71,29 +71,44 @@ async function verifyViewport(name, viewport) {
     }
   });
 
-  await page.goto(url, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => typeof window.RufflePlayer?.newest === "function", null, { timeout: 10_000 });
-  await page.waitForSelector("ruffle-player", { timeout: 10_000 });
+  const targetUrl = new URL(url);
+  targetUrl.searchParams.set("_verify", `${name}-${Date.now()}`);
+  await page.goto(targetUrl.toString(), { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => typeof window.RufflePlayer?.newest === "function", null, { timeout: 45_000 });
+  await page.waitForFunction(
+    () => {
+      const canvas = document.querySelector("#game-canvas canvas");
+      return (
+        canvas instanceof HTMLCanvasElement &&
+        canvas.width > 0 &&
+        canvas.height > 0 &&
+        window.__WFWT_DEBUG__?.hasInputInjection?.() === true
+      );
+    },
+    null,
+    { timeout: 45_000 },
+  );
   await page.waitForTimeout(4_000);
 
   const state = await page.evaluate(() => {
-    const stage = document.querySelector("#ruffle-stage");
-    const player = document.querySelector("ruffle-player");
+    const stage = document.querySelector("#game-canvas");
+    const canvas = document.querySelector("#game-canvas canvas");
     const stageRect = stage?.getBoundingClientRect();
-    const playerRect = player?.getBoundingClientRect();
+    const canvasRect = canvas?.getBoundingClientRect();
     return {
       title: document.querySelector("#current-title")?.textContent,
       ruffleReady: typeof window.RufflePlayer?.newest === "function",
+      inputInjectionReady: window.__WFWT_DEBUG__?.hasInputInjection?.() ?? false,
       stage: stageRect ? { width: stageRect.width, height: stageRect.height } : null,
-      player: playerRect ? { width: playerRect.width, height: playerRect.height } : null,
+      canvas: canvasRect ? { width: canvasRect.width, height: canvasRect.height } : null,
       activeTemple: document.querySelector(".temple-button.active .temple-name")?.textContent,
     };
   });
 
-  if (!state.ruffleReady || !state.stage || !state.player) {
+  if (!state.ruffleReady || !state.inputInjectionReady || !state.stage || !state.canvas) {
     throw new Error(`${name} Ruffle player missing: ${JSON.stringify(state)}`);
   }
-  if (state.stage.width < 300 || state.stage.height < 240 || state.player.width < 300 || state.player.height < 240) {
+  if (state.stage.width < 300 || state.stage.height < 240 || state.canvas.width < 300 || state.canvas.height < 240) {
     throw new Error(`${name} Ruffle player too small: ${JSON.stringify(state)}`);
   }
   if (errors.length > 0) {
