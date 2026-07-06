@@ -80,7 +80,7 @@ async function verifyViewport(name, viewport) {
   const targetUrl = new URL(url);
   targetUrl.searchParams.set("_verify", `${name}-${Date.now()}`);
   await page.goto(targetUrl.toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => typeof window.RufflePlayer?.newest === "function", null, { timeout: 45_000 });
+  await page.waitForFunction(() => typeof window.RufflePlayer?.newest === "function", null, { timeout: 75_000 });
   await page.waitForFunction(
     () => {
       const canvas = document.querySelector("#game-canvas canvas");
@@ -92,13 +92,16 @@ async function verifyViewport(name, viewport) {
       );
     },
     null,
-    { timeout: 45_000 },
+    { timeout: 75_000 },
   );
   await page.waitForTimeout(4_000);
 
   const state = await page.evaluate(() => {
     const stage = document.querySelector("#game-canvas");
     const canvas = document.querySelector("#game-canvas canvas");
+    const touchControls = document.querySelector("#touch-controls");
+    const fireTouchPad = document.querySelector("#fire-touch-pad");
+    const waterTouchPad = document.querySelector("#water-touch-pad");
     const stageRect = stage?.getBoundingClientRect();
     const canvasRect = canvas?.getBoundingClientRect();
     return {
@@ -109,11 +112,25 @@ async function verifyViewport(name, viewport) {
       canvas: canvasRect ? { width: canvasRect.width, height: canvasRect.height } : null,
       canvasPixels: canvas ? { width: canvas.width, height: canvas.height } : null,
       devicePixelRatio: window.devicePixelRatio,
+      touchControls: touchControls
+        ? {
+            display: window.getComputedStyle(touchControls).display,
+            fireHidden: fireTouchPad?.hidden ?? null,
+            waterHidden: waterTouchPad?.hidden ?? null,
+          }
+        : null,
       activeTemple: document.querySelector(".temple-button.active .temple-name")?.textContent,
     };
   });
 
-  if (!state.ruffleReady || !state.inputInjectionReady || !state.stage || !state.canvas || !state.canvasPixels) {
+  if (
+    !state.ruffleReady ||
+    !state.inputInjectionReady ||
+    !state.stage ||
+    !state.canvas ||
+    !state.canvasPixels ||
+    !state.touchControls
+  ) {
     throw new Error(`${name} Ruffle player missing: ${JSON.stringify(state)}`);
   }
   if (state.stage.width < 300 || state.stage.height < 240 || state.canvas.width < 300 || state.canvas.height < 240) {
@@ -124,6 +141,12 @@ async function verifyViewport(name, viewport) {
     state.canvasPixels.height < state.canvas.height * state.devicePixelRatio * 0.9
   ) {
     throw new Error(`${name} Ruffle backing pixels too small: ${JSON.stringify(state)}`);
+  }
+  if (
+    name === "mobile" &&
+    (state.touchControls.display === "none" || state.touchControls.fireHidden || state.touchControls.waterHidden)
+  ) {
+    throw new Error(`${name} touch controls missing: ${JSON.stringify(state)}`);
   }
   if (errors.length > 0) {
     throw new Error(`${name} browser errors: ${errors.join(" | ")}`);

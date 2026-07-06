@@ -38,3 +38,4 @@ Browser-based launcher for the original Fireboy & Watergirl SWF games through Ru
 - Local mode uses original controls: Fire uses arrow keys, Water uses WASD.
 - Online host mode maps the host's WASD to Fireboy arrow input.
 - Online guest mode sends the guest's WASD over WebSocket and injects it into Watergirl on the host.
+- Touch controls are available on phones/tablets: local mode shows both characters, host mode shows Fireboy, and guest mode shows Watergirl.

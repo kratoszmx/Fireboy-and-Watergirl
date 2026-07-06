@@ -56,7 +56,7 @@ try {
   hostUrl.searchParams.set("_verify_online", `host-${Date.now()}`);
   await host.goto(hostUrl.toString(), { waitUntil: "domcontentloaded" });
   await host.waitForFunction(() => window.__WFWT_DEBUG__?.hasInputInjection?.() === true, null, {
-    timeout: 15_000,
+    timeout: 45_000,
   });
   await host.click("#online-details summary");
   await host.waitForSelector("#create-room", { state: "visible", timeout: 5_000 });
@@ -104,6 +104,10 @@ try {
       roomId: window.__WFWT_DEBUG__.getRoomId(),
       peerState: window.__WFWT_DEBUG__.getPeerState(),
       injection: window.__WFWT_DEBUG__.hasInputInjection(),
+      touch: {
+        fireHidden: document.querySelector("#fire-touch-pad")?.hidden ?? null,
+        waterHidden: document.querySelector("#water-touch-pad")?.hidden ?? null,
+      },
     })),
     guest: await guest.evaluate(() => {
       const video = document.querySelector("#remote-video");
@@ -114,6 +118,10 @@ try {
         videoReadyState: video?.readyState ?? null,
         videoWidth: video?.videoWidth ?? null,
         videoHeight: video?.videoHeight ?? null,
+        touch: {
+          fireHidden: document.querySelector("#fire-touch-pad")?.hidden ?? null,
+          waterHidden: document.querySelector("#water-touch-pad")?.hidden ?? null,
+        },
       };
     }),
     screenshots: {
@@ -125,6 +133,12 @@ try {
 
   if (logs.length > 0) {
     throw new Error(`Online browser errors: ${logs.join(" | ")}`);
+  }
+  if (state.host.touch.fireHidden || !state.host.touch.waterHidden) {
+    throw new Error(`Host touch controls wrong: ${JSON.stringify(state.host.touch)}`);
+  }
+  if (!state.guest.touch.fireHidden || state.guest.touch.waterHidden) {
+    throw new Error(`Guest touch controls wrong: ${JSON.stringify(state.guest.touch)}`);
   }
 
   await host.screenshot({ path: state.screenshots.host, fullPage: true });

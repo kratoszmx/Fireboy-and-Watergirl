@@ -2,6 +2,9 @@ import "./styles.css";
 
 type TempleId = "forest" | "light" | "ice" | "crystal";
 type PlayMode = "local" | "host" | "guest";
+type TouchActor = "fire" | "water";
+type TouchKey = "left" | "right" | "up" | "down";
+type TouchRoute = "inject" | "remote";
 
 type CustomRufflePlayer = {
   load: (options: { url: string; base?: string; containerId?: string }) => Promise<void> | void;
@@ -83,11 +86,45 @@ const HOST_KEY_MAP: Record<string, string> = {
   KeyS: "ArrowDown",
 };
 
+const FIRE_TOUCH_KEY_MAP: Record<TouchKey, string> = {
+  left: "ArrowLeft",
+  right: "ArrowRight",
+  up: "ArrowUp",
+  down: "ArrowDown",
+};
+
+const WATER_TOUCH_KEY_MAP: Record<TouchKey, string> = {
+  left: "KeyA",
+  right: "KeyD",
+  up: "KeyW",
+  down: "KeyS",
+};
+
 const GUEST_KEY_ALLOWLIST = new Set(["KeyA", "KeyD", "KeyW", "KeyS"]);
 const BASE_GAME_WIDTH = 645;
 const BASE_GAME_HEIGHT = 516;
 const MIN_GAME_SCALE = 0.35;
 const MAX_GAME_SCALE = 2;
+
+const touchPadMarkup = (actor: TouchActor, label: string) => `
+  <div id="${actor}-touch-pad" class="touch-pad" data-actor="${actor}">
+    <div class="touch-label">${label}</div>
+    <div class="dpad" aria-label="${label} direction buttons">
+      <button class="dpad-button dpad-up" type="button" data-actor="${actor}" data-touch-key="up" aria-label="${label} up">
+        <span aria-hidden="true">&uarr;</span>
+      </button>
+      <button class="dpad-button dpad-left" type="button" data-actor="${actor}" data-touch-key="left" aria-label="${label} left">
+        <span aria-hidden="true">&larr;</span>
+      </button>
+      <button class="dpad-button dpad-down" type="button" data-actor="${actor}" data-touch-key="down" aria-label="${label} down">
+        <span aria-hidden="true">&darr;</span>
+      </button>
+      <button class="dpad-button dpad-right" type="button" data-actor="${actor}" data-touch-key="right" aria-label="${label} right">
+        <span aria-hidden="true">&rarr;</span>
+      </button>
+    </div>
+  </div>
+`;
 
 const app = document.querySelector<HTMLDivElement>("#game");
 if (!app) throw new Error("#game root missing");
@@ -99,7 +136,7 @@ app.innerHTML = `
         <div class="brand">Fireboy & Watergirl</div>
         <div id="status-line" class="subline">Local play ready</div>
       </div>
-      <div class="controls-copy">Local: Arrows + W A D · Online: W A D each</div>
+      <div class="controls-copy">Local: Arrows + W A D · Online: W A D each · Touch supported</div>
     </header>
     <main class="layout">
       <aside class="side-panel" aria-label="Game setup">
@@ -149,6 +186,10 @@ app.innerHTML = `
           </div>
         </div>
         <div id="hintbar" class="hintbar">Click the game once if keys are not captured.</div>
+        <div id="touch-controls" class="touch-controls" aria-label="Touch direction controls">
+          ${touchPadMarkup("fire", "Fireboy")}
+          ${touchPadMarkup("water", "Watergirl")}
+        </div>
       </section>
     </main>
   </section>
@@ -172,6 +213,9 @@ const reloadButton = document.querySelector<HTMLButtonElement>("#reload-game")!;
 const zoomOutButton = document.querySelector<HTMLButtonElement>("#zoom-out")!;
 const zoomFitButton = document.querySelector<HTMLButtonElement>("#zoom-fit")!;
 const zoomInButton = document.querySelector<HTMLButtonElement>("#zoom-in")!;
+const touchControls = document.querySelector<HTMLDivElement>("#touch-controls")!;
+const fireTouchPad = document.querySelector<HTMLDivElement>("#fire-touch-pad")!;
+const waterTouchPad = document.querySelector<HTMLDivElement>("#water-touch-pad")!;
 
 let activeTemple: TempleId = "forest";
 let mode: PlayMode = "local";
@@ -188,6 +232,7 @@ let manualZoom = 1;
 
 const hostHeldKeys = new Set<string>();
 const guestHeldKeys = new Set<string>();
+const activeTouchInputs = new Map<string, { route: TouchRoute; code: string }>();
 
 window.__WFWT_DEBUG__ = {
   getMode: () => mode,
@@ -270,30 +315,36 @@ gameViewport.addEventListener(
 );
 
 if (window.ResizeObserver) {
-  new ResizeObserver(() => updateGameScale()).observe(gameViewport);
+  new ResizeObserver(handleViewportChange).observe(gameViewport);
 }
-window.addEventListener("resize", updateGameScale);
-window.visualViewport?.addEventListener("resize", updateGameScale);
+window.addEventListener("resize", handleViewportChange);
+window.visualViewport?.addEventListener("resize", handleViewportChange);
 
 window.addEventListener("keydown", handleHostWasd, true);
 window.addEventListener("keyup", handleHostWasd, true);
 window.addEventListener("keydown", handleGuestWasd, true);
 window.addEventListener("keyup", handleGuestWasd, true);
+bindTouchControls();
+updateTouchControls();
 
 async function switchToLocal() {
+  releaseAllTouchInputs();
   closeOnline();
   mode = "local";
   onlineDetails.open = false;
   setStatus("Local play ready");
   setHint("Local controls: Fireboy uses arrow keys, Watergirl uses W A D.");
   updateRoomPanel();
+  updateTouchControls();
   await loadLocalTemple(activeTemple);
 }
 
 async function createOnlineRoom() {
+  releaseAllTouchInputs();
   onlineDetails.open = true;
   await ensureSocket();
   mode = "host";
+  updateTouchControls();
   setStatus("Creating online room...");
   send({ type: "create" });
 }
@@ -305,16 +356,19 @@ async function joinOnlineRoom(rawRoomId: string) {
     return;
   }
   await ensureSocket();
+  releaseAllTouchInputs();
   mode = "guest";
   onlineDetails.open = true;
   roomId = code;
   updateRoomPanel();
+  updateTouchControls();
   showGuestWaiting();
   setStatus(`Joining room ${code}...`);
   send({ type: "join", roomId: code });
 }
 
 async function loadLocalTemple(temple: TempleId) {
+  releaseAllTouchInputs();
   mode = "local";
   stopGuestStreamRetry();
   activeTemple = temple;
@@ -323,6 +377,7 @@ async function loadLocalTemple(temple: TempleId) {
   setTitle(`${templeName(temple)} · Local`);
   setStatus("Local play ready");
   setHint("Local controls: Fireboy uses arrow keys, Watergirl uses W A D.");
+  updateTouchControls();
   await loadRuffleGame(temple);
 }
 
@@ -332,6 +387,7 @@ async function startHostGame(temple: TempleId) {
     await createOnlineRoom();
     return;
   }
+  releaseAllTouchInputs();
   mode = "host";
   activeTemple = temple;
   hangUp();
@@ -339,11 +395,13 @@ async function startHostGame(temple: TempleId) {
   setTitle(`${templeName(temple)} · Host`);
   setStatus(`Hosting room ${roomId}`);
   setHint("Host uses W A D for Fireboy. Guest uses W A D for Watergirl.");
+  updateTouchControls();
   await loadRuffleGame(temple);
   send({ type: "start-game", temple });
 }
 
 async function startGuestGame(temple: TempleId) {
+  releaseAllTouchInputs();
   mode = "guest";
   activeTemple = temple;
   hangUp();
@@ -352,6 +410,7 @@ async function startGuestGame(temple: TempleId) {
   showGuestWaiting();
   setStatus(`Connected to room ${roomId}`);
   setHint("Guest uses W A D for Watergirl.");
+  updateTouchControls();
   requestGuestStreamWithRetry();
 }
 
@@ -552,6 +611,7 @@ function send(message: Record<string, unknown>) {
 }
 
 function closeOnline() {
+  releaseAllTouchInputs();
   stopGuestStreamRetry();
   if (socket?.readyState === WebSocket.OPEN) {
     send({ type: "leave" });
@@ -563,6 +623,7 @@ function closeOnline() {
   hostHeldKeys.clear();
   guestHeldKeys.clear();
   updateRoomPanel();
+  updateTouchControls();
 }
 
 async function startHostStreaming() {
@@ -749,6 +810,101 @@ function injectKey(code: string, pressed: boolean) {
     return;
   }
   method.call(player, code);
+}
+
+function bindTouchControls() {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".dpad-button")) {
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      try {
+        if (typeof button.setPointerCapture === "function" && !button.hasPointerCapture(event.pointerId)) {
+          button.setPointerCapture(event.pointerId);
+        }
+      } catch {
+        // Some mobile browsers reject pointer capture for synthetic or interrupted touches.
+      }
+      setTouchInput(button, true);
+    });
+    for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      button.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        setTouchInput(button, false);
+      });
+    }
+  }
+}
+
+function setTouchInput(button: HTMLButtonElement, pressed: boolean) {
+  const actor = button.dataset.actor as TouchActor | undefined;
+  const key = button.dataset.touchKey as TouchKey | undefined;
+  if (!actor || !key) return;
+  const inputId = `${actor}:${key}`;
+
+  if (pressed) {
+    if (activeTouchInputs.has(inputId)) return;
+    const route = touchRoute(actor);
+    if (!route) return;
+    const code = actor === "fire" ? FIRE_TOUCH_KEY_MAP[key] : WATER_TOUCH_KEY_MAP[key];
+    activeTouchInputs.set(inputId, { route, code });
+    button.classList.add("pressed");
+    dispatchTouchInput(route, code, true);
+    gameCanvas.focus();
+    return;
+  }
+
+  const active = activeTouchInputs.get(inputId);
+  if (!active) return;
+  activeTouchInputs.delete(inputId);
+  button.classList.remove("pressed");
+  dispatchTouchInput(active.route, active.code, false);
+}
+
+function touchRoute(actor: TouchActor): TouchRoute | null {
+  if (actor === "fire" && mode !== "guest") return "inject";
+  if (actor === "water" && mode === "local") return "inject";
+  if (actor === "water" && mode === "guest") return "remote";
+  return null;
+}
+
+function dispatchTouchInput(route: TouchRoute, code: string, pressed: boolean) {
+  if (route === "remote") {
+    send({ type: "key", code, pressed });
+    return;
+  }
+  injectKey(code, pressed);
+}
+
+function releaseAllTouchInputs() {
+  for (const [inputId, active] of activeTouchInputs) {
+    dispatchTouchInput(active.route, active.code, false);
+    const [actor, key] = inputId.split(":");
+    document
+      .querySelector<HTMLButtonElement>(`.dpad-button[data-actor="${actor}"][data-touch-key="${key}"]`)
+      ?.classList.remove("pressed");
+  }
+  activeTouchInputs.clear();
+}
+
+function updateTouchControls() {
+  touchControls.dataset.mode = mode;
+  touchControls.classList.toggle("available", hasTouchControls());
+  fireTouchPad.hidden = mode === "guest";
+  waterTouchPad.hidden = mode === "host";
+}
+
+function hasTouchControls() {
+  return (
+    window.matchMedia("(pointer: coarse)").matches ||
+    navigator.maxTouchPoints > 0 ||
+    /Android|iPad|iPhone|Mobile/i.test(navigator.userAgent) ||
+    window.innerWidth <= 1100
+  );
+}
+
+function handleViewportChange() {
+  updateGameScale();
+  updateTouchControls();
 }
 
 function updateRoomPanel() {
