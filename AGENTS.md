@@ -9,6 +9,8 @@ Browser-based local co-op puzzle platformer inspired by fire-and-water temple me
 - `src/main.ts`: Phaser game scene, controls, physics, level logic, UI.
 - `src/styles.css`: Browser shell styling around the Phaser canvas.
 - `index.html`: Vite HTML entry.
+- `public/assets/`: MIT-licensed homage assets copied from `RaissaSche/fireboy-watergirl-homage`.
+- `THIRD_PARTY_NOTICES.md`: attribution and third-party license notice.
 
 ## Commands
 
@@ -20,11 +22,12 @@ Browser-based local co-op puzzle platformer inspired by fire-and-water temple me
 ## Boundaries
 
 - No remote multiplayer is implemented yet.
-- Game assets are generated in code; no copied third-party game art is stored in this repo.
+- Public repo compliance matters. Do not copy official Fireboy & Watergirl SWFs, extracted original assets, HAR captures, or unlicensed clone code.
+- Current third-party assets are from a MIT-licensed Phaser homage and are attributed in `THIRD_PARTY_NOTICES.md`.
 - Online GitHub remotes should not store tokens in remote URLs or committed files.
 
 ## Current Status
 
-- Implements one playable local co-op level.
+- Implements three playable local co-op levels.
 - Fire uses arrow keys; Water uses WASD.
 - Touch controls are present for later mobile validation.

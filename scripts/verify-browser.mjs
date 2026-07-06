@@ -40,8 +40,8 @@ try {
       }
       const rect = canvas.getBoundingClientRect();
       return {
-        x: rect.left + (1198 / 1280) * rect.width,
-        y: rect.top + (636 / 720) * rect.height,
+        x: rect.left + (742 / 800) * rect.width,
+        y: rect.top + (530 / 600) * rect.height,
       };
     });
     await page.mouse.move(point.x, point.y);
