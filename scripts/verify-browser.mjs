@@ -20,38 +20,11 @@ if (!existsSync(executablePath)) {
 await mkdir(artifactDir, { recursive: true });
 
 const browser = await chromium.launch({ executablePath, headless: true });
+const results = {};
 
 try {
-  const desktop = await verifyViewport("desktop", { width: 1280, height: 720 }, async (page) => {
-    const before = await canvasFingerprint(page);
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(650);
-    await page.keyboard.up("ArrowRight");
-    const after = await canvasFingerprint(page);
-    return { inputDelta: Math.abs(after.hash - before.hash) };
-  });
-
-  const mobile = await verifyViewport("mobile", { width: 390, height: 844 }, async (page) => {
-    const before = await canvasFingerprint(page);
-    const point = await page.evaluate(() => {
-      const canvas = document.querySelector("canvas");
-      if (!(canvas instanceof HTMLCanvasElement)) {
-        throw new Error("canvas missing");
-      }
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: rect.left + (742 / 800) * rect.width,
-        y: rect.top + (530 / 600) * rect.height,
-      };
-    });
-    await page.mouse.move(point.x, point.y);
-    await page.mouse.down();
-    await page.waitForTimeout(650);
-    await page.mouse.up();
-    const after = await canvasFingerprint(page);
-    return { inputDelta: Math.abs(after.hash - before.hash) };
-  });
-
+  results.desktop = await verifyViewport("desktop", { width: 1280, height: 720 });
+  results.mobile = await verifyViewport("mobile", { width: 390, height: 844 });
   console.log(
     JSON.stringify(
       {
@@ -60,7 +33,7 @@ try {
           desktop: path.join(artifactDir, "desktop.png"),
           mobile: path.join(artifactDir, "mobile.png"),
         },
-        results: { desktop, mobile },
+        results,
       },
       null,
       2,
@@ -70,7 +43,7 @@ try {
   await browser.close();
 }
 
-async function verifyViewport(name, viewport, interaction) {
+async function verifyViewport(name, viewport) {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: name === "mobile" ? 3 : 1,
@@ -78,79 +51,56 @@ async function verifyViewport(name, viewport, interaction) {
     hasTouch: name === "mobile",
   });
   const page = await context.newPage();
-  page.on("pageerror", (error) => {
-    throw error;
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    const text = message.text();
+    if (
+      message.type() === "error" &&
+      !text.includes("cpmstar.com") &&
+      !text.includes("adviewas3.swf") &&
+      !text.includes("Failed to load resource: net::ERR_FAILED")
+    ) {
+      errors.push(text);
+    }
   });
+  page.on("requestfailed", (request) => {
+    const failedUrl = request.url();
+    if (!failedUrl.includes("cpmstar.com") && !failedUrl.includes("adviewas3.swf")) {
+      errors.push(`${failedUrl}: ${request.failure()?.errorText ?? "request failed"}`);
+    }
+  });
+
   await page.goto(url, { waitUntil: "networkidle" });
-  await page.waitForSelector("canvas");
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => typeof window.RufflePlayer?.newest === "function", null, { timeout: 10_000 });
+  await page.waitForSelector("ruffle-player", { timeout: 10_000 });
+  await page.waitForTimeout(4_000);
 
-  const stats = await canvasStats(page);
-  if (stats.uniqueColors < 30 || stats.nonTransparentRatio < 0.95) {
-    throw new Error(`${name} canvas looks blank: ${JSON.stringify(stats)}`);
-  }
-
-  const interactionResult = await interaction(page);
-  const minInputDelta = name === "mobile" ? 5_000 : 10_000;
-  if (interactionResult.inputDelta < minInputDelta) {
-    throw new Error(`${name} input did not visibly change the canvas: ${JSON.stringify(interactionResult)}`);
-  }
-
-  const screenshot = path.join(artifactDir, `${name}.png`);
-  await page.screenshot({ path: screenshot, fullPage: true });
-  await context.close();
-  return { ...stats, ...interactionResult };
-}
-
-async function canvasStats(page) {
-  return page.evaluate(() => {
-    const canvas = document.querySelector("canvas");
-    if (!(canvas instanceof HTMLCanvasElement)) {
-      throw new Error("canvas missing");
-    }
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) {
-      throw new Error("2d canvas context missing");
-    }
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const colors = new Set();
-    let nonTransparent = 0;
-    let samples = 0;
-    for (let i = 0; i < data.length; i += 4 * 16) {
-      samples += 1;
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      const a = data[i + 3];
-      if (a > 12) {
-        nonTransparent += 1;
-      }
-      colors.add(`${r},${g},${b},${a}`);
-    }
+  const state = await page.evaluate(() => {
+    const stage = document.querySelector("#ruffle-stage");
+    const player = document.querySelector("ruffle-player");
+    const stageRect = stage?.getBoundingClientRect();
+    const playerRect = player?.getBoundingClientRect();
     return {
-      width: canvas.width,
-      height: canvas.height,
-      uniqueColors: colors.size,
-      nonTransparentRatio: nonTransparent / samples,
+      title: document.querySelector("#current-title")?.textContent,
+      ruffleReady: typeof window.RufflePlayer?.newest === "function",
+      stage: stageRect ? { width: stageRect.width, height: stageRect.height } : null,
+      player: playerRect ? { width: playerRect.width, height: playerRect.height } : null,
+      activeTemple: document.querySelector(".temple-button.active .temple-name")?.textContent,
     };
   });
-}
 
-async function canvasFingerprint(page) {
-  return page.evaluate(() => {
-    const canvas = document.querySelector("canvas");
-    if (!(canvas instanceof HTMLCanvasElement)) {
-      throw new Error("canvas missing");
-    }
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) {
-      throw new Error("2d canvas context missing");
-    }
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    let hash = 0;
-    for (let i = 0; i < data.length; i += 4 * 24) {
-      hash = (hash + data[i] * 3 + data[i + 1] * 5 + data[i + 2] * 7 + data[i + 3] * 11) % 1_000_000_007;
-    }
-    return { hash };
-  });
+  if (!state.ruffleReady || !state.stage || !state.player) {
+    throw new Error(`${name} Ruffle player missing: ${JSON.stringify(state)}`);
+  }
+  if (state.stage.width < 300 || state.stage.height < 240 || state.player.width < 300 || state.player.height < 240) {
+    throw new Error(`${name} Ruffle player too small: ${JSON.stringify(state)}`);
+  }
+  if (errors.length > 0) {
+    throw new Error(`${name} browser errors: ${errors.join(" | ")}`);
+  }
+
+  await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: true });
+  await context.close();
+  return state;
 }

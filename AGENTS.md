@@ -2,14 +2,15 @@
 
 ## Purpose
 
-Browser-based local co-op puzzle platformer inspired by fire-and-water temple mechanics. The current target is two players on non-Windows systems through a modern browser.
+Browser-based launcher for the original Fireboy & Watergirl SWF games through Ruffle. The current target is same-keyboard local two-player play on non-Windows systems through a modern browser.
 
 ## Layout
 
-- `src/main.ts`: Phaser game scene, controls, physics, level logic, UI.
-- `src/styles.css`: Browser shell styling around the Phaser canvas.
+- `src/main.ts`: Ruffle launcher, temple selector, SWF loading.
+- `src/styles.css`: Browser shell styling around the Ruffle player.
 - `index.html`: Vite HTML entry.
-- `public/assets/`: MIT-licensed homage assets copied from `RaissaSche/fireboy-watergirl-homage`.
+- `public/ruffle/`: self-hosted Ruffle runtime files from `@ruffle-rs/ruffle`.
+- `public/temple/`: original SWF payloads for the four temples.
 - `THIRD_PARTY_NOTICES.md`: attribution and third-party license notice.
 
 ## Commands
@@ -22,12 +23,12 @@ Browser-based local co-op puzzle platformer inspired by fire-and-water temple me
 ## Boundaries
 
 - No remote multiplayer is implemented yet.
-- Public repo compliance matters. Do not copy official Fireboy & Watergirl SWFs, extracted original assets, HAR captures, or unlicensed clone code.
-- Current third-party assets are from a MIT-licensed Phaser homage and are attributed in `THIRD_PARTY_NOTICES.md`.
+- This repo now includes original game SWF payloads. Keep online GitHub repos private unless the user explicitly changes the legal/publication boundary.
+- Do not add tokens, cookies, auth state, or server secrets.
 - Online GitHub remotes should not store tokens in remote URLs or committed files.
 
 ## Current Status
 
-- Implements three playable local co-op levels.
-- Fire uses arrow keys; Water uses WASD.
-- Touch controls are present for later mobile validation.
+- Launches Forest, Light, Ice, and Crystal Temple SWFs through Ruffle.
+- Fire uses arrow keys; Water uses WASD inside the original game.
+- Remote multiplayer is not implemented in this repo version.
