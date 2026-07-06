@@ -107,15 +107,23 @@ async function verifyViewport(name, viewport) {
       inputInjectionReady: window.__WFWT_DEBUG__?.hasInputInjection?.() ?? false,
       stage: stageRect ? { width: stageRect.width, height: stageRect.height } : null,
       canvas: canvasRect ? { width: canvasRect.width, height: canvasRect.height } : null,
+      canvasPixels: canvas ? { width: canvas.width, height: canvas.height } : null,
+      devicePixelRatio: window.devicePixelRatio,
       activeTemple: document.querySelector(".temple-button.active .temple-name")?.textContent,
     };
   });
 
-  if (!state.ruffleReady || !state.inputInjectionReady || !state.stage || !state.canvas) {
+  if (!state.ruffleReady || !state.inputInjectionReady || !state.stage || !state.canvas || !state.canvasPixels) {
     throw new Error(`${name} Ruffle player missing: ${JSON.stringify(state)}`);
   }
   if (state.stage.width < 300 || state.stage.height < 240 || state.canvas.width < 300 || state.canvas.height < 240) {
     throw new Error(`${name} Ruffle player too small: ${JSON.stringify(state)}`);
+  }
+  if (
+    state.canvasPixels.width < state.canvas.width * state.devicePixelRatio * 0.9 ||
+    state.canvasPixels.height < state.canvas.height * state.devicePixelRatio * 0.9
+  ) {
+    throw new Error(`${name} Ruffle backing pixels too small: ${JSON.stringify(state)}`);
   }
   if (errors.length > 0) {
     throw new Error(`${name} browser errors: ${errors.join(" | ")}`);

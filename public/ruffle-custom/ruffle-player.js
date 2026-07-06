@@ -79,7 +79,9 @@ window.RufflePlayer = {
                   if (pw / ph > ASPECT) { h = ph; w = h * ASPECT; }
                   else { w = pw; h = w / ASPECT; }
                   w = Math.floor(w); h = Math.floor(h);
-                  canvas.setAttribute("width", w); canvas.setAttribute("height", h);
+                  const pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+                  canvas.setAttribute("width", String(Math.floor(w * pixelRatio)));
+                  canvas.setAttribute("height", String(Math.floor(h * pixelRatio)));
                   canvas.style.setProperty("width", w + "px", "important");
                   canvas.style.setProperty("height", h + "px", "important");
                   canvas.style.setProperty("display", "block", "important");
@@ -91,7 +93,7 @@ window.RufflePlayer = {
                 resize();
                 new ResizeObserver(resize).observe(container);
                 window.addEventListener("resize", resize);
-                setInterval(resize, 500);
+                player._resizeTimer = setInterval(resize, 500);
                 player._resizeHandler = resize;
               }
             } catch(e) { console.error("Ruffle build failed:", e); return; }
@@ -106,6 +108,7 @@ window.RufflePlayer = {
           addEventListener: function(name, fn) { _events[name] = fn; },
           remove: function() {
             if (player._resizeHandler) window.removeEventListener("resize", player._resizeHandler);
+            if (player._resizeTimer) clearInterval(player._resizeTimer);
             if (_handle) { try { _handle.free(); } catch(e) {}; _handle = null; }
             if (_builder) { try { _builder.free(); } catch(e) {}; _builder = null; }
             // Stop audio

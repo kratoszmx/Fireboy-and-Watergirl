@@ -84,6 +84,10 @@ const HOST_KEY_MAP: Record<string, string> = {
 };
 
 const GUEST_KEY_ALLOWLIST = new Set(["KeyA", "KeyD", "KeyW", "KeyS"]);
+const BASE_GAME_WIDTH = 645;
+const BASE_GAME_HEIGHT = 516;
+const MIN_GAME_SCALE = 0.35;
+const MAX_GAME_SCALE = 2;
 
 const app = document.querySelector<HTMLDivElement>("#game");
 if (!app) throw new Error("#game root missing");
@@ -131,10 +135,19 @@ app.innerHTML = `
       <section class="player-shell">
         <div class="player-toolbar">
           <button id="back-to-select" class="tool-button" type="button">Temples</button>
+          <div class="zoom-controls" aria-label="Game zoom">
+            <button id="zoom-out" class="tool-button zoom-button" type="button" title="Zoom out">-</button>
+            <button id="zoom-fit" class="tool-button zoom-readout" type="button" title="Fit to screen">100%</button>
+            <button id="zoom-in" class="tool-button zoom-button" type="button" title="Zoom in">+</button>
+          </div>
           <div id="current-title" class="current-title">Forest Temple</div>
           <button id="reload-game" class="tool-button" type="button">Reload</button>
         </div>
-        <div id="game-canvas" class="game-stage" tabindex="0" aria-label="Game stage"></div>
+        <div id="game-viewport" class="game-viewport" aria-label="Game viewport">
+          <div class="game-frame">
+            <div id="game-canvas" class="game-stage" tabindex="0" aria-label="Game stage"></div>
+          </div>
+        </div>
         <div id="hintbar" class="hintbar">Click the game once if keys are not captured.</div>
       </section>
     </main>
@@ -143,6 +156,7 @@ app.innerHTML = `
 
 const statusLine = document.querySelector<HTMLDivElement>("#status-line")!;
 const title = document.querySelector<HTMLDivElement>("#current-title")!;
+const gameViewport = document.querySelector<HTMLDivElement>("#game-viewport")!;
 const gameCanvas = document.querySelector<HTMLDivElement>("#game-canvas")!;
 const hintbar = document.querySelector<HTMLDivElement>("#hintbar")!;
 const localButton = document.querySelector<HTMLButtonElement>("#local-mode")!;
@@ -155,6 +169,9 @@ const roomCodeButton = document.querySelector<HTMLButtonElement>("#room-code-cop
 const roomLinkInput = document.querySelector<HTMLInputElement>("#room-link")!;
 const backButton = document.querySelector<HTMLButtonElement>("#back-to-select")!;
 const reloadButton = document.querySelector<HTMLButtonElement>("#reload-game")!;
+const zoomOutButton = document.querySelector<HTMLButtonElement>("#zoom-out")!;
+const zoomFitButton = document.querySelector<HTMLButtonElement>("#zoom-fit")!;
+const zoomInButton = document.querySelector<HTMLButtonElement>("#zoom-in")!;
 
 let activeTemple: TempleId = "forest";
 let mode: PlayMode = "local";
@@ -167,6 +184,7 @@ let peer: RTCPeerConnection | null = null;
 let pendingIce: RTCIceCandidateInit[] = [];
 let stopProxyLoop: (() => void) | null = null;
 let guestStreamRetryTimer: number | null = null;
+let manualZoom = 1;
 
 const hostHeldKeys = new Set<string>();
 const guestHeldKeys = new Set<string>();
@@ -228,6 +246,34 @@ reloadButton.addEventListener("click", () => {
   }
   loadLocalTemple(activeTemple).catch(reportError);
 });
+
+zoomOutButton.addEventListener("click", () => {
+  setManualZoom(manualZoom / 1.15);
+});
+
+zoomFitButton.addEventListener("click", () => {
+  setManualZoom(1);
+});
+
+zoomInButton.addEventListener("click", () => {
+  setManualZoom(manualZoom * 1.15);
+});
+
+gameViewport.addEventListener(
+  "wheel",
+  (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    setManualZoom(manualZoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08));
+  },
+  { passive: false },
+);
+
+if (window.ResizeObserver) {
+  new ResizeObserver(() => updateGameScale()).observe(gameViewport);
+}
+window.addEventListener("resize", updateGameScale);
+window.visualViewport?.addEventListener("resize", updateGameScale);
 
 window.addEventListener("keydown", handleHostWasd, true);
 window.addEventListener("keyup", handleHostWasd, true);
@@ -311,6 +357,7 @@ async function startGuestGame(temple: TempleId) {
 
 async function loadRuffleGame(temple: TempleId) {
   destroyPlayer();
+  updateGameScale();
   gameCanvas.classList.remove("guest-stage");
   gameCanvas.classList.add("loading");
   gameCanvas.textContent = `Loading ${templeName(temple)}...`;
@@ -328,6 +375,7 @@ async function loadRuffleGame(temple: TempleId) {
   });
   gameCanvas.classList.remove("loading");
   await waitForCanvas();
+  updateGameScale();
   queueMicrotask(() => gameCanvas.focus());
 }
 
@@ -735,6 +783,29 @@ function setStatus(value: string) {
 
 function setHint(value: string) {
   hintbar.textContent = value;
+}
+
+function setManualZoom(value: number) {
+  manualZoom = clamp(value, 0.6, 3);
+  updateGameScale();
+  gameCanvas.focus();
+}
+
+function updateGameScale() {
+  const fitScale = Math.min(
+    1,
+    gameViewport.clientWidth / BASE_GAME_WIDTH,
+    gameViewport.clientHeight / BASE_GAME_HEIGHT,
+  );
+  const scale = clamp(fitScale * manualZoom, MIN_GAME_SCALE, MAX_GAME_SCALE);
+  gameViewport.style.setProperty("--game-scale", scale.toFixed(4));
+  gameViewport.style.setProperty("--game-frame-width", `${Math.ceil(BASE_GAME_WIDTH * scale)}px`);
+  gameViewport.style.setProperty("--game-frame-height", `${Math.ceil(BASE_GAME_HEIGHT * scale)}px`);
+  zoomFitButton.textContent = `${Math.round(scale * 100)}%`;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
 }
 
 function reportError(error: unknown) {
