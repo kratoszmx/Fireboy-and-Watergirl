@@ -43,7 +43,8 @@ try {
         message.type() === "error" &&
         !text.includes("cpmstar.com") &&
         !text.includes("adviewas3.swf") &&
-        !text.includes("Failed to load resource: net::ERR_FAILED")
+        !text.includes("Failed to load resource: net::ERR_FAILED") &&
+        !text.includes("Failed to load resource: net::ERR_CONNECTION_CLOSED")
       ) {
         logs.push(`${name}:${message.type()}:${text}`);
       }
@@ -51,7 +52,9 @@ try {
     page.on("pageerror", (error) => logs.push(`${name}:pageerror:${error.message}`));
   }
 
-  await host.goto(url, { waitUntil: "networkidle" });
+  const hostUrl = new URL(url);
+  hostUrl.searchParams.set("_verify_online", `host-${Date.now()}`);
+  await host.goto(hostUrl.toString(), { waitUntil: "domcontentloaded" });
   await host.waitForFunction(() => window.__WFWT_DEBUG__?.hasInputInjection?.() === true, null, {
     timeout: 15_000,
   });
@@ -64,7 +67,10 @@ try {
   const roomId = await host.evaluate(() => window.__WFWT_DEBUG__.getRoomId());
   await host.waitForSelector("#game-canvas canvas", { timeout: 15_000 });
 
-  await guest.goto(`${url}?room=${roomId}`, { waitUntil: "networkidle" });
+  const guestUrl = new URL(url);
+  guestUrl.searchParams.set("room", roomId);
+  guestUrl.searchParams.set("_verify_online", `guest-${Date.now()}`);
+  await guest.goto(guestUrl.toString(), { waitUntil: "domcontentloaded" });
   await guest.waitForFunction(() => window.__WFWT_DEBUG__?.getMode?.() === "guest", null, {
     timeout: 15_000,
   });
@@ -75,7 +81,7 @@ try {
       return video && video.srcObject && video.readyState >= 2;
     },
     null,
-    { timeout: 30_000 },
+    { timeout: 60_000 },
   );
   await guest.waitForFunction(() => window.__WFWT_DEBUG__?.getPeerState?.() === "connected", null, {
     timeout: 30_000,

@@ -162,6 +162,7 @@ let roomId: string | null = null;
 let peer: RTCPeerConnection | null = null;
 let pendingIce: RTCIceCandidateInit[] = [];
 let stopProxyLoop: (() => void) | null = null;
+let guestStreamRetryTimer: number | null = null;
 
 const hostHeldKeys = new Set<string>();
 const guestHeldKeys = new Set<string>();
@@ -214,7 +215,7 @@ backButton.addEventListener("click", () => {
 
 reloadButton.addEventListener("click", () => {
   if (mode === "guest") {
-    if (roomId) send({ type: "stream-request" });
+    if (roomId) requestGuestStreamWithRetry();
     return;
   }
   if (mode === "host") {
@@ -262,6 +263,7 @@ async function joinOnlineRoom(rawRoomId: string) {
 
 async function loadLocalTemple(temple: TempleId) {
   mode = "local";
+  stopGuestStreamRetry();
   activeTemple = temple;
   hangUp();
   setActiveTemple(temple);
@@ -272,6 +274,7 @@ async function loadLocalTemple(temple: TempleId) {
 }
 
 async function startHostGame(temple: TempleId) {
+  stopGuestStreamRetry();
   if (!roomId) {
     await createOnlineRoom();
     return;
@@ -296,7 +299,7 @@ async function startGuestGame(temple: TempleId) {
   showGuestWaiting();
   setStatus(`Connected to room ${roomId}`);
   setHint("Guest uses W A D for Watergirl.");
-  send({ type: "stream-request" });
+  requestGuestStreamWithRetry();
 }
 
 async function loadRuffleGame(temple: TempleId) {
@@ -494,6 +497,7 @@ function send(message: Record<string, unknown>) {
 }
 
 function closeOnline() {
+  stopGuestStreamRetry();
   if (socket?.readyState === WebSocket.OPEN) {
     send({ type: "leave" });
     socket.close();
@@ -560,6 +564,7 @@ async function handleSignal(signal: SignalMessage) {
       video.srcObject = stream;
       video.play().catch(() => undefined);
       if (waiting) waiting.textContent = "Stream connected";
+      stopGuestStreamRetry();
     };
     await peer.setRemoteDescription(new RTCSessionDescription(signal.sdp));
     await flushPendingIce();
@@ -618,6 +623,7 @@ async function flushPendingIce() {
 }
 
 function hangUp() {
+  stopGuestStreamRetry();
   if (stopProxyLoop) {
     stopProxyLoop();
     stopProxyLoop = null;
@@ -627,6 +633,31 @@ function hangUp() {
     peer = null;
   }
   pendingIce = [];
+}
+
+function requestGuestStreamWithRetry() {
+  stopGuestStreamRetry();
+  const request = () => {
+    if (mode !== "guest" || !roomId) {
+      stopGuestStreamRetry();
+      return;
+    }
+    const video = document.querySelector<HTMLVideoElement>("#remote-video");
+    if (peer?.connectionState === "connected" || video?.srcObject) {
+      stopGuestStreamRetry();
+      return;
+    }
+    send({ type: "stream-request" });
+  };
+  request();
+  guestStreamRetryTimer = window.setInterval(request, 3_000);
+}
+
+function stopGuestStreamRetry() {
+  if (guestStreamRetryTimer !== null) {
+    window.clearInterval(guestStreamRetryTimer);
+    guestStreamRetryTimer = null;
+  }
 }
 
 function handleHostWasd(event: KeyboardEvent) {

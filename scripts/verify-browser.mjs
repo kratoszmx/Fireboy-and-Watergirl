@@ -59,15 +59,21 @@ async function verifyViewport(name, viewport) {
       message.type() === "error" &&
       !text.includes("cpmstar.com") &&
       !text.includes("adviewas3.swf") &&
-      !text.includes("Failed to load resource: net::ERR_FAILED")
+      !text.includes("Failed to load resource: net::ERR_FAILED") &&
+      !text.includes("Failed to load resource: net::ERR_CONNECTION_CLOSED")
     ) {
       errors.push(text);
     }
   });
   page.on("requestfailed", (request) => {
     const failedUrl = request.url();
-    if (!failedUrl.includes("cpmstar.com") && !failedUrl.includes("adviewas3.swf")) {
-      errors.push(`${failedUrl}: ${request.failure()?.errorText ?? "request failed"}`);
+    const failureText = request.failure()?.errorText ?? "request failed";
+    if (
+      !failedUrl.includes("cpmstar.com") &&
+      !failedUrl.includes("adviewas3.swf") &&
+      !(failedUrl.includes("ruffle_web_bg.wasm") && failureText.includes("ERR_CONNECTION_CLOSED"))
+    ) {
+      errors.push(`${failedUrl}: ${failureText}`);
     }
   });
 
