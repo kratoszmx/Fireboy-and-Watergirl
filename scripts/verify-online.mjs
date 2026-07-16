@@ -5,7 +5,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 
 const url = process.env.GAME_URL ?? "http://127.0.0.1:3000/";
-const artifactDir = process.env.VERIFY_ARTIFACT_DIR ?? "/Users/zmx/tmp/wfwt-game-verify";
+const artifactDir = process.env.VERIFY_ARTIFACT_DIR ?? "/Users/zmx/tmp/work/games/wfwt/verify";
 const executablePath =
   process.env.CHROMIUM_PATH ??
   path.join(
